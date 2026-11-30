@@ -12,7 +12,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'Please sign in to update your profile.' }, { status: 401 });
   }
 
-  let body: { name?: string; birthday?: string; address?: string };
+  let body: { name?: string; phone?: string; birthday?: string; address?: string };
   try {
     body = await request.json();
   } catch {
@@ -20,11 +20,15 @@ export async function PATCH(request: Request) {
   }
 
   const name = (body.name ?? '').trim().replace(/\s+/g, ' ');
+  const phone = body.phone !== undefined ? body.phone.trim().replace(/\s+/g, ' ') : undefined;
   const birthday = (body.birthday ?? '').trim();
   const address = (body.address ?? '').trim().replace(/\s+/g, ' ');
 
   if (name.length < 2 || name.length > 100) {
     return NextResponse.json({ error: 'Enter your full name (2–100 characters).' }, { status: 400 });
+  }
+  if (phone !== undefined && phone.length > 30) {
+    return NextResponse.json({ error: 'Enter a valid phone number (up to 30 characters).' }, { status: 400 });
   }
   if (!BIRTHDAY_PATTERN.test(birthday)) {
     return NextResponse.json({ error: 'Enter your birthday.' }, { status: 400 });
@@ -42,6 +46,7 @@ export async function PATCH(request: Request) {
       const user = db.users.find((entry) => entry.id === sessionUser.id);
       if (!user) return null;
       user.name = name;
+      if (phone !== undefined) user.phone = phone;
       user.birthday = birthday;
       user.address = address;
       return toPublicUser(user);

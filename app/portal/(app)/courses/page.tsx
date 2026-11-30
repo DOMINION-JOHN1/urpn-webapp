@@ -53,12 +53,17 @@ export default async function CoursesPage() {
       <div className="mt-8 space-y-3">
         {data.courses.map((entry, index) => {
           const { course } = entry;
+          const lockedOut = Boolean(
+            entry.finalExamLockedUntil && Date.parse(entry.finalExamLockedUntil) > Date.now()
+          );
           const status = entry.certificate
             ? { label: 'Certified', className: 'border-gold-400/30 bg-gold-400/10 text-gold-300' }
             : entry.attempt?.status === 'in_progress'
               ? { label: 'Final exam in progress', className: 'border-gold-400/30 bg-gold-400/10 text-gold-300' }
-              : entry.attempt
-              ? { label: 'Final attempt used', className: 'border-line bg-canvas text-cream-400' }
+              : lockedOut
+              ? { label: 'Final exam locked (24h)', className: 'border-line bg-canvas text-cream-500' }
+              : entry.attempt && !entry.attempt.passed
+              ? { label: 'Final exam: retry available', className: 'border-line bg-canvas text-cream-400' }
               : entry.examUnlocked
                 ? { label: 'Final exam ready', className: 'border-gold-400/30 bg-gold-400/10 text-gold-300' }
                 : entry.percent === 100 && isWorkforce
@@ -172,8 +177,8 @@ export default async function CoursesPage() {
         <p className="text-[11.5px] leading-relaxed text-cream-500">
           <span className="text-cream-300">A note on the exam:</span>{' '}
           {isWorkforce
-            ? 'Each module exam has 20 questions and a 25-minute limit. Score at least 70% to pass. After three failed attempts, that module exam locks for 24 hours; use the wait to review the module. The final certification exam allows one attempt.'
-            : 'The timer starts when you begin, the tab cannot be left without closing the attempt, and only one attempt is allowed per track. Make sure you have a quiet 25–35 minutes before you start.'}
+            ? 'Each module exam has 20 questions and a 25-minute limit. Score at least 70% to pass. After three failed attempts, that module exam locks for 24 hours; use the wait to review the module. The final certification exam also allows up to 3 attempts with a 24-hour lockout after 3 failures. Leaving the tab cancels your attempt — it does not submit answers — but counts toward the 3-attempt limit.'
+            : 'The timer starts when you begin. Leaving the tab cancels your attempt and counts toward the 3-attempt limit. After three failures, the exam locks for 24 hours. Make sure you have a quiet 25–35 minutes before you start.'}
         </p>
       </div>
     </div>

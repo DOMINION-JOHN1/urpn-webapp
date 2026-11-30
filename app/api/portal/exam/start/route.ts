@@ -44,9 +44,11 @@ export async function POST(request: Request) {
                 ? 'Finish this module and all earlier module exams to unlock this exam.'
                 : 'Finish every lesson and all module exams to unlock the final exam.'
               : result.error === 'locked'
-                ? 'This module exam is locked for 24 hours after three failed attempts.'
+                ? body.moduleId
+                  ? 'This module exam is locked for 24 hours after three failed attempts.'
+                  : 'This final exam is locked for 24 hours after three failed attempts.'
                 : result.error === 'already_passed'
-                  ? 'You have already passed this module exam.'
+                  ? 'You have already passed this exam.'
               : result.error === 'already_attempted'
                 ? 'You have already used your one attempt for this exam.'
                 : 'Course not found.',

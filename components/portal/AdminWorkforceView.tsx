@@ -32,6 +32,7 @@ import type {
   PublicUser,
 } from '@/lib/server/types';
 import { WORKFORCE_DEPARTMENTS } from '@/lib/courses';
+import { matchesPersonSearch } from '@/lib/search';
 
 interface Props {
   data: AdminWorkforceDashboardData;
@@ -94,18 +95,17 @@ export function AdminWorkforceView({ data, currentUser }: Props) {
     return data.applicants
       .filter((applicant) => {
         // Search query
-        const term = search.toLowerCase().trim();
-        if (term) {
-          const matchName = applicant.user.name.toLowerCase().includes(term);
-          const matchEmail = applicant.user.email.toLowerCase().includes(term);
-          const matchPhone = applicant.user.phone.toLowerCase().includes(term);
-          const matchCert = applicant.departments.some(
-            (d) => d.certificate?.code.toLowerCase().includes(term)
-          );
-          const matchAddress = applicant.user.address?.toLowerCase().includes(term) ?? false;
-          if (!matchName && !matchEmail && !matchPhone && !matchCert && !matchAddress) {
-            return false;
-          }
+        if (
+          search.trim() &&
+          !matchesPersonSearch(search, [
+            applicant.user.name,
+            applicant.user.email,
+            applicant.user.phone,
+            applicant.user.address,
+            ...applicant.departments.map((d) => d.certificate?.code),
+          ])
+        ) {
+          return false;
         }
 
         // Department filter
@@ -192,7 +192,13 @@ export function AdminWorkforceView({ data, currentUser }: Props) {
         .filter(Boolean)
         .join('; ') || 'None';
       const examScores = applicant.departments
-        .map((d) => (d.attempt?.score !== null && d.attempt?.score !== undefined ? `${d.attempt.score}%` : 'Not taken'))
+        .map((d) =>
+          d.attempt?.status === 'cancelled'
+            ? 'Cancelled (left tab)'
+            : d.attempt?.score !== null && d.attempt?.score !== undefined
+              ? `${d.attempt.score}%`
+              : 'Not taken'
+        )
         .join('; ') || 'N/A';
       const moduleExamProgress = applicant.departments
         .flatMap((department) =>
@@ -492,6 +498,18 @@ export function AdminWorkforceView({ data, currentUser }: Props) {
                               In Training
                             </span>
                           )}
+                          {primaryDept?.attempt &&
+                            !primaryDept.attempt.passed &&
+                            primaryDept.attempt.status !== 'in_progress' && (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/[0.1] px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                                {primaryDept.attempt.lockedUntil &&
+                                Date.parse(primaryDept.attempt.lockedUntil) > Date.now()
+                                  ? '24h Exam Pause'
+                                  : primaryDept.attempt.status === 'cancelled'
+                                    ? 'Attempt Cancelled · Can Retry'
+                                    : 'Final Exam · Can Retry'}
+                              </span>
+                            )}
                           {applicant.overallStatus === 'applied' && (
                             <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-cream-400">
                               <UserPlus className="h-3 w-3" />
@@ -824,23 +842,35 @@ export function AdminWorkforceView({ data, currentUser }: Props) {
                                   Final Exam Result
                                 </span>
                                 {dept.attempt ? (
-                                  <div className="mt-1 flex items-center justify-between">
-                                    <span
-                                      className={`font-semibold ${
-                                        dept.attempt.status === 'in_progress'
-                                          ? 'text-gold-300'
-                                          : dept.attempt.passed
-                                            ? 'text-emerald-400'
-                                            : 'text-amber-400'
-                                      }`}
-                                    >
-                                      {dept.attempt.status === 'in_progress'
-                                        ? 'IN PROGRESS'
-                                        : `${dept.attempt.passed ? 'PASSED' : 'NOT PASSED'} · ${dept.attempt.score}%`}
-                                    </span>
-                                    <span className="font-mono text-[10px] text-cream-500">
-                                      {formatDate(dept.attempt.submittedAt)}
-                                    </span>
+                                  <div className="mt-1 space-y-1">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span
+                                        className={`font-semibold ${
+                                          dept.attempt.status === 'in_progress'
+                                            ? 'text-gold-300'
+                                            : dept.attempt.passed
+                                              ? 'text-emerald-400'
+                                              : 'text-amber-400'
+                                        }`}
+                                      >
+                                        {dept.attempt.status === 'in_progress'
+                                          ? 'IN PROGRESS'
+                                          : dept.attempt.status === 'cancelled'
+                                            ? `CANCELLED (LEFT TAB)${dept.attempt.attemptCount ? ` · #${dept.attempt.attemptCount}` : ''}`
+                                            : `${dept.attempt.passed ? 'PASSED' : 'NOT PASSED'} · ${dept.attempt.score ?? 0}%${dept.attempt.attemptCount ? ` · #${dept.attempt.attemptCount}` : ''}`}
+                                      </span>
+                                      <span className="font-mono text-[10px] text-cream-500">
+                                        {formatDate(dept.attempt.submittedAt)}
+                                      </span>
+                                    </div>
+                                    {!dept.attempt.passed &&
+                                      dept.attempt.status !== 'in_progress' &&
+                                      dept.attempt.lockedUntil &&
+                                      Date.parse(dept.attempt.lockedUntil) > Date.now() && (
+                                        <p className="font-mono text-[10px] text-gold-300">
+                                          24h cooldown until {formatDateTime(dept.attempt.lockedUntil)}
+                                        </p>
+                                      )}
                                   </div>
                                 ) : dept.status === 'exam_ready' ? (
                                   <span className="mt-1 block font-medium text-gold-300">

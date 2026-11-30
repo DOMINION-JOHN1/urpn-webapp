@@ -14,6 +14,7 @@ function avatarUrl(avatarPath: string | null) {
 export function ProfileForm({
   email,
   initialName,
+  initialPhone,
   initialBirthday,
   initialAddress,
   avatarPath,
@@ -21,6 +22,7 @@ export function ProfileForm({
 }: {
   email: string;
   initialName: string;
+  initialPhone: string;
   initialBirthday: string;
   initialAddress: string;
   avatarPath: string | null;
@@ -28,6 +30,7 @@ export function ProfileForm({
 }) {
   const router = useRouter();
   const [name, setName] = useState(initialName);
+  const [phone, setPhone] = useState(initialPhone);
   const [birthday, setBirthday] = useState(initialBirthday);
   const [address, setAddress] = useState(initialAddress);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -56,7 +59,7 @@ export function ProfileForm({
       const profileResponse = await fetch('/api/portal/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, birthday, address }),
+        body: JSON.stringify({ name, phone, birthday, address }),
       });
       const profileData = await profileResponse.json().catch(() => ({}));
       if (!profileResponse.ok) throw new Error(profileData.error || 'Could not save your profile.');
@@ -142,6 +145,22 @@ export function ProfileForm({
             Email address
           </label>
           <input id="profile-email" type="email" value={email} className="field opacity-75" readOnly />
+        </div>
+        <div>
+          <label htmlFor="profile-phone" className="mb-1.5 block text-xs text-cream-300">
+            Phone / WhatsApp number
+          </label>
+          <input
+            id="profile-phone"
+            type="tel"
+            autoComplete="tel"
+            maxLength={30}
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            placeholder="+234 800 000 0000"
+            className="field"
+            disabled={loading}
+          />
         </div>
         <div>
           <label htmlFor="profile-birthday" className="mb-1.5 block text-xs text-cream-300">

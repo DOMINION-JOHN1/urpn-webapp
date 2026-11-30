@@ -97,6 +97,13 @@ export function ExamExperience({
 
       if (!response.ok) {
         if (payload.code === 'already_attempted' && payload.attempt?.id) {
+          // Module exam already used (old path, shouldn't happen for finals anymore)
+          router.replace(
+            `/portal/courses/${course.slug}/exam/result/${payload.attempt.id}`
+          );
+          return;
+        }
+        if (payload.code === 'already_passed' && payload.attempt?.id) {
           router.replace(
             `/portal/courses/${course.slug}/exam/result/${payload.attempt.id}`
           );
@@ -154,13 +161,18 @@ export function ExamExperience({
           const payload = await response.json().catch(() => ({}));
           throw new Error(payload.error || 'Could not submit your exam.');
         }
-        router.replace(`/portal/courses/${course.slug}/exam/result/${data.attempt.id}`);
+        if (reason === 'tab_left') {
+          // Tab-left cancels the attempt — go back to the course page to retry
+          router.replace(`/portal/courses/${course.slug}`);
+        } else {
+          router.replace(`/portal/courses/${course.slug}/exam/result/${data.attempt.id}`);
+        }
         router.refresh();
       } catch (err) {
         submittingRef.current = false;
         setSubmitError(
           err instanceof DOMException && err.name === 'AbortError'
-            ? 'The connection timed out. Your attempt is closed — retry the submission.'
+            ? 'The connection timed out. Your attempt is cancelled — you can retry after 24 hours if you have used all 3 attempts.'
             : err instanceof Error
               ? err.message
               : 'Could not submit your exam.'
@@ -273,7 +285,7 @@ export function ExamExperience({
         <p className="mt-3 max-w-xl text-[13.5px] leading-[1.75] text-cream-400">
           {moduleId
             ? `You have completed the ${displayExamTitle} lessons. Read the rules carefully before you begin.`
-            : `You have completed the lessons. This is the examination for the ${course.title}. Read the rules carefully — there is only one attempt.`}
+            : `You have completed the lessons. This is the examination for the ${course.title}. Read the rules carefully — you have up to 3 attempts, with a 24-hour pause after 3 failures.`}
         </p>
 
         {hasOpenAttempt && (
@@ -295,7 +307,7 @@ export function ExamExperience({
           {[
             { label: 'Questions', value: String(course.questionCount) },
             { label: 'Time limit', value: `${course.durationMinutes} min` },
-            { label: moduleId ? 'Retry rule' : 'Attempts', value: moduleId ? '24h / 3 fails' : '1' },
+            { label: 'Retry rule', value: '24h / 3 fails' },
             { label: 'Pass mark', value: `${course.passMark}%` },
           ].map((item) => (
             <div key={item.label} className="bg-surface p-4">
@@ -321,15 +333,16 @@ export function ExamExperience({
               <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-cream-500" />
               <span>
                 <strong className="text-cream-200">Do not leave this tab.</strong> Switching tabs,
-                minimising the window, or opening another app closes and submits your exam
-                automatically.
+                minimising the window, or opening another app{' '}
+                <strong className="text-cream-200">cancels</strong> your attempt — it does not
+                submit or grade it, but it does count toward the 3-attempt limit.
               </span>
             </li>
             <li className="flex gap-2.5">
               <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-cream-500" />
               {moduleId
                 ? 'You can retry after a failed attempt. After every three failures, this exam locks for 24 hours. Review the module during the wait; each retry uses a rotated set of questions.'
-                : 'One attempt only. There is no retake and no reset.'}
+                : 'You have 3 attempts. After three failures, this exam locks for 24 hours. If your attempt is cancelled (tab left), you can retry immediately — unless all 3 attempts are used.'}
             </li>
             <li className="flex gap-2.5">
               <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-cream-500" />
@@ -352,7 +365,7 @@ export function ExamExperience({
           <span className="text-[12px] leading-relaxed text-cream-300">
             {moduleId
               ? 'I understand the rules. I have a quiet place, a stable connection, and I am ready to begin this module exam.'
-              : 'I understand the rules. I have a quiet place, a stable connection, and I am ready to use my only attempt.'}
+              : 'I understand the rules. I have a quiet place, a stable connection, and I am ready to begin this final exam.'}
           </span>
         </label>
 
@@ -379,7 +392,7 @@ export function ExamExperience({
           </button>
           <p className="flex items-center gap-1.5 text-[11px] text-cream-500">
             <Lock className="h-3 w-3" aria-hidden="true" />
-            The exam closes if you leave the tab.
+            Leaving this tab cancels your attempt.
           </p>
         </div>
       </div>
@@ -641,7 +654,7 @@ export function ExamExperience({
               )}{' '}
               {moduleId
                 ? 'Submitting closes this attempt. You can retry before the 24-hour lockout begins after three failed attempts.'
-                : 'You cannot retake this exam.'}
+                : 'Submitting closes this attempt. You have up to 3 attempts total; a 24-hour lock applies after 3 failures.'}
             </p>
             <div className="mt-5 flex gap-2">
               <button
@@ -697,11 +710,11 @@ export function ExamExperience({
                   <Loader2 className="mx-auto h-7 w-7 animate-spin text-accent" />
                 )}
                 <h2 className="mt-3 text-lg font-semibold text-cream-50">
-                  {mode === 'closed' ? 'Exam closed' : 'Submitting your exam'}
+                  {mode === 'closed' ? 'Attempt cancelled' : 'Submitting your exam'}
                 </h2>
                 <p className="mt-2 text-[12.5px] leading-relaxed text-cream-400">
                   {mode === 'closed'
-                    ? 'You left the exam tab, so your attempt has been closed and is being submitted.'
+                    ? 'You left the exam tab, so your attempt has been cancelled. You can retry (subject to the 3-attempt / 24-hour rule). Redirecting…'
                     : 'Your answers are on their way. Please keep this page open.'}
                 </p>
                 <div className="mt-4 flex items-center justify-center gap-2 text-[11px] text-cream-500">

@@ -16,7 +16,7 @@ import { formatLessonDuration, getAllLessons, isModuleExamUnlocked } from '@/lib
 
 interface ModuleExamUiStatus {
   attemptId: string | null;
-  attemptStatus: 'in_progress' | 'submitted' | 'expired' | null;
+  attemptStatus: 'in_progress' | 'submitted' | 'expired' | 'cancelled' | null;
   score: number | null;
   passed: boolean;
   creditedByCertificate: boolean;

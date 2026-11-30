@@ -62,7 +62,7 @@ export default async function VerifyCertificatePage({
                 <div className="flex items-start justify-between gap-4 py-3">
                   <dt className="mono-label !text-[8.5px]">Holder</dt>
                   <dd className="text-right text-[13px] font-medium text-cream-50">
-                    {result.name}
+                    {result.name.trim() || 'Profile setup pending'}
                   </dd>
                 </div>
                 <div className="flex items-start justify-between gap-4 py-3">

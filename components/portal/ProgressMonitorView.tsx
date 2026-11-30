@@ -19,6 +19,7 @@ import {
   Users,
 } from 'lucide-react';
 import { WORKFORCE_DEPARTMENTS } from '@/lib/courses';
+import { matchesPersonSearch } from '@/lib/search';
 import type { AdminMonitorData, AdminWorkerProgress } from '@/lib/server/types';
 
 interface Props {
@@ -51,14 +52,18 @@ export function ProgressMonitorView({ data }: Props) {
   const filteredWorkers = useMemo(() => {
     return data.workers.filter((worker) => {
       // Search filter
-      const term = search.toLowerCase().trim();
-      const matchesSearch =
-        !term ||
-        worker.user.name.toLowerCase().includes(term) ||
-        worker.user.email.toLowerCase().includes(term) ||
-        worker.user.phone.toLowerCase().includes(term);
-
-      if (!matchesSearch) return false;
+      if (
+        search.trim() &&
+        !matchesPersonSearch(search, [
+          worker.user.name,
+          worker.user.email,
+          worker.user.phone,
+          worker.user.address,
+          ...worker.enrollments.map((e) => e.certificate?.code),
+        ])
+      ) {
+        return false;
+      }
 
       // Department filter
       if (departmentFilter !== 'all') {
@@ -131,7 +136,7 @@ export function ProgressMonitorView({ data }: Props) {
             `${e.percent}%`,
             `"${e.status}"`,
             `"${e.certificate?.code ?? ''}"`,
-            `"${e.certificate?.score ?? e.attempt?.score ?? ''}"`,
+            `"${e.certificate?.score ?? (e.attempt?.status === 'cancelled' ? 'Cancelled' : e.attempt?.score ?? '')}"`,
             `"${formatDate(worker.lastActiveAt)}"`,
           ]);
         });
@@ -208,7 +213,7 @@ export function ProgressMonitorView({ data }: Props) {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by worker name, email, or phone..."
+              placeholder="Search by worker name, email, phone, address, or certificate..."
               className="w-full rounded-xl border border-line bg-canvas/60 py-2.5 pl-10 pr-4 text-xs text-cream-100 placeholder:text-cream-600 focus:border-accent focus:outline-none"
             />
           </div>
@@ -293,13 +298,18 @@ export function ProgressMonitorView({ data }: Props) {
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink font-semibold text-sm">
-                      {worker.user.name.charAt(0).toUpperCase()}
+                      {(worker.user.name.trim() || worker.user.email).charAt(0).toUpperCase()}
                     </span>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="font-semibold text-cream-50 text-[13.5px] truncate">
-                          {worker.user.name || worker.user.email}
+                          {worker.user.name.trim() || worker.user.email}
                         </p>
+                        {!worker.user.name.trim() && (
+                          <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.2 font-mono text-[8.5px] uppercase tracking-wider text-amber-300">
+                            Profile incomplete
+                          </span>
+                        )}
                         <span className="rounded-full border border-line bg-canvas px-2 py-0.2 font-mono text-[8.5px] uppercase tracking-wider text-cream-400">
                           {worker.user.role}
                         </span>

@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { email?: string; password?: string };
+  let body: { email?: string; password?: string; name?: string; phone?: string };
   try {
     body = await request.json();
   } catch {
@@ -37,6 +37,18 @@ export async function POST(request: Request) {
 
   const email = (body.email ?? '').trim().toLowerCase();
   const password = body.password ?? '';
+  const name = (body.name ?? '').trim().replace(/\s+/g, ' ');
+  const phone = (body.phone ?? '').trim().replace(/\s+/g, ' ');
+
+  if (body.name !== undefined && name.length > 0 && (name.length < 2 || name.length > 100)) {
+    return NextResponse.json(
+      { error: 'Full name must be between 2 and 100 characters.' },
+      { status: 400 }
+    );
+  }
+  if (phone.length > 30) {
+    return NextResponse.json({ error: 'Phone number is too long.' }, { status: 400 });
+  }
 
   if (!EMAIL_PATTERN.test(email) || email.length > 160) {
     return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
@@ -66,9 +78,9 @@ export async function POST(request: Request) {
 
       const user: StoredUser = {
         id: newId('usr'),
-        name: '',
+        name,
         email,
-        phone: '',
+        phone,
         passwordHash,
         // Public registration is for the open workforce pathway only. Staff
         // worker-portal accounts are provisioned by the office.

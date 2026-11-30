@@ -45,6 +45,7 @@ export default async function ProfilePage({
       <ProfileForm
         email={user.email}
         initialName={user.name}
+        initialPhone={user.phone ?? ''}
         initialBirthday={user.birthday ?? ''}
         initialAddress={user.address ?? ''}
         avatarPath={user.avatarPath ?? null}

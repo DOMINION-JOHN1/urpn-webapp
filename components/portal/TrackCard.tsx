@@ -13,7 +13,23 @@ function statusFor(course: DashboardCourse): {
       className: 'border-gold-400/30 bg-gold-400/10 text-gold-300',
     };
   }
+  const lockedOut = Boolean(
+    course.finalExamLockedUntil && Date.parse(course.finalExamLockedUntil) > Date.now()
+  );
   if (course.attempt && course.attempt.status !== 'in_progress') {
+    if (lockedOut) {
+      return {
+        label: 'Exam locked (24h)',
+        className: 'border-line bg-canvas text-cream-500',
+      };
+    }
+    // Show "retry available" if the attempt failed/cancelled and there's no certificate
+    if (!course.attempt.passed) {
+      return {
+        label: 'Final exam: retry',
+        className: 'border-line bg-canvas text-cream-400',
+      };
+    }
     return {
       label: 'Final attempt used',
       className: 'border-line bg-canvas text-cream-500',
@@ -123,11 +139,21 @@ export function TrackCard({ course }: { course: DashboardCourse }) {
               href={
                 course.attempt.status === 'in_progress'
                   ? `/portal/courses/${course.course.slug}/exam`
-                  : `/portal/courses/${course.course.slug}/exam/result/${course.attempt.id}`
+                  : course.attempt.passed ||
+                      (course.finalExamLockedUntil &&
+                        Date.parse(course.finalExamLockedUntil) > Date.now())
+                    ? `/portal/courses/${course.course.slug}/exam/result/${course.attempt.id}`
+                    : `/portal/courses/${course.course.slug}/exam`
               }
               className="btn btn-secondary btn-sm w-full"
             >
-              {course.attempt.status === 'in_progress' ? 'Resume exam' : 'View result'}
+              {course.attempt.status === 'in_progress'
+                ? 'Resume exam'
+                : course.attempt.passed ||
+                    (course.finalExamLockedUntil &&
+                      Date.parse(course.finalExamLockedUntil) > Date.now())
+                  ? 'View result'
+                  : 'Retry exam'}
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           ) : (

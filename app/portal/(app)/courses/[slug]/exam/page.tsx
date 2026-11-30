@@ -158,8 +158,42 @@ export default async function ExamPage({
     );
   }
 
-  if (overview.attempt && overview.attempt.status !== 'in_progress') {
+  if (overview.attempt?.passed) {
     redirect(`/portal/courses/${course.slug}/exam/result/${overview.attempt.id}`);
+  }
+
+  if (
+    overview.finalExamLockedUntil &&
+    Date.parse(overview.finalExamLockedUntil) > Date.now()
+  ) {
+    return (
+      <div>
+        <Link
+          href={`/portal/courses/${course.slug}`}
+          className="inline-flex items-center gap-1.5 text-[11.5px] text-cream-500 transition-colors hover:text-cream-50"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          {course.shortTitle}
+        </Link>
+        <div className="mx-auto mt-10 max-w-lg text-center">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-gold-400/30 bg-gold-400/[0.06] text-gold-300">
+            <Lock className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <p className="mono-label mt-5 !text-gold-300">Final exam locked</p>
+          <h1 className="mt-3 text-[28px] font-semibold leading-[1.15] tracking-[-0.035em] text-cream-50 sm:text-[34px]">
+            Review the course while you wait.
+          </h1>
+          <p className="mt-3 text-[13.5px] leading-relaxed text-cream-400">
+            After three failed or cancelled attempts, this exam pauses for 24 hours. Review the
+            course material, then return after {formatDate(overview.finalExamLockedUntil)} to try
+            again.
+          </p>
+          <Link href={`/portal/courses/${course.slug}`} className="btn btn-secondary mt-6">
+            Back to {course.shortTitle}
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   const complete = overview.examUnlocked;

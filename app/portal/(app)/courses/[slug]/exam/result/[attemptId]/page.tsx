@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 const REASON_COPY: Record<string, string> = {
-  tab_left: 'This attempt was closed automatically because you left the exam tab.',
+  tab_left: 'This attempt was cancelled automatically because you left the exam tab (not graded).',
   time_expired: 'The timer ran out before you submitted, so the exam closed automatically.',
   submitted: 'You submitted this attempt before the timer expired.',
 };
@@ -62,6 +62,7 @@ export default async function ExamResultPage({
   }
 
   const score = attempt.score ?? 0;
+  const cancelled = attempt.status === 'cancelled';
   const passed = attempt.moduleId
     ? Boolean(attempt.passed)
     : Boolean(attempt.passed && certificate);
@@ -104,10 +105,10 @@ export default async function ExamResultPage({
             >
               <div className="flex h-[86px] w-[86px] flex-col items-center justify-center rounded-full bg-surface">
                 <span className="text-2xl font-semibold tracking-[-0.03em] text-cream-50">
-                  {score}%
+                  {cancelled ? '—' : `${score}%`}
                 </span>
                 <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-cream-500">
-                  {passed ? 'Passed' : 'Score'}
+                  {passed ? 'Passed' : cancelled ? 'Cancelled' : 'Score'}
                 </span>
               </div>
             </div>
@@ -125,17 +126,19 @@ export default async function ExamResultPage({
                 ) : (
                   <XCircle className="h-3 w-3" aria-hidden="true" />
                 )}
-                {passed ? 'Passed' : 'Not passed'}
+                {passed ? 'Passed' : cancelled ? 'Cancelled' : 'Not passed'}
               </span>
               <h1 className="mt-3 text-[27px] font-semibold leading-[1.12] tracking-[-0.04em] text-cream-50 sm:text-[34px]">
-                {passed ? 'You passed.' : 'Not this time.'}
+                {passed ? 'You passed.' : cancelled ? 'Attempt cancelled.' : 'Not this time.'}
               </h1>
               <p className="mt-2 max-w-md text-[12.5px] leading-relaxed text-cream-400">
                 {passed
                   ? module
                     ? `You passed the ${module.title} module exam with the ${exam.passMark}% pass mark. The next module is unlocked.`
                     : `You have completed the ${course.title} and met the ${exam.passMark}% pass mark.`
-                  : `The pass mark${module ? ` for ${module.title}` : ` for ${course.title}`} is ${exam.passMark}%. You scored ${score}%.`}
+                  : cancelled
+                    ? `Leaving the exam tab cancelled this attempt without grading your answers. It counts toward your 3-attempt limit.`
+                    : `The pass mark${module ? ` for ${module.title}` : ` for ${course.title}`} is ${exam.passMark}%. You scored ${score}%.`}
               </p>
             </div>
           </div>
@@ -155,7 +158,7 @@ export default async function ExamResultPage({
             <div className="rounded-lg border border-line bg-canvas/50 p-3">
               <p className="mono-label !text-[8px]">Attempt</p>
               <p className="mt-1 text-[16px] font-semibold text-cream-50">
-                {module ? `#${attemptNumber}` : '1/1'}
+                #{attemptNumber}
               </p>
             </div>
           </div>
@@ -258,20 +261,33 @@ export default async function ExamResultPage({
               <Lock className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
-              <p className="text-[15px] font-medium text-cream-50">This attempt has been used.</p>
+              <p className="text-[15px] font-medium text-cream-50">
+                {isLockedOut ? 'Final exam locked for 24 hours.' : 'This attempt has been used.'}
+              </p>
               <p className="mt-1 max-w-lg text-[12px] leading-relaxed text-cream-400">
-                Each track allows one attempt. If you believe there was a technical problem,
-                contact the URPN training desk with your attempt reference.
+                {isLockedOut
+                  ? `You can retry after ${formatDate(lockedUntil!)}. Use the wait to review the course material.`
+                  : 'Up to 3 attempts allowed per final exam. After 3 failures, the exam locks for 24 hours. You can retry after reviewing the course material. If you believe there was a technical problem, contact the URPN training desk with your attempt reference.'}
               </p>
               <p className="mt-2 font-mono text-[9.5px] text-cream-600">
                 Attempt reference: {attempt.id}
               </p>
             </div>
           </div>
-          <Link href="/portal/courses" className="btn btn-secondary shrink-0">
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            My training
-          </Link>
+          <div className="flex shrink-0 flex-col gap-2 sm:items-end">
+            <Link href={`/portal/courses/${course.slug}`} className="btn btn-secondary">
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Back to course
+            </Link>
+            {!isLockedOut && (
+              <Link
+                href={`/portal/courses/${course.slug}/exam`}
+                className="text-[11px] text-cream-500 hover:text-cream-50"
+              >
+                Retry final exam
+              </Link>
+            )}
+          </div>
         </div>
       )}
 

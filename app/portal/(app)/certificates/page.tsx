@@ -1,8 +1,9 @@
 import React from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Award, Printer } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Award, Lock, Printer, UserRound } from 'lucide-react';
 import { requireUser } from '@/lib/server/auth';
 import { getDashboardData } from '@/lib/server/learning';
+import { getMissingProfileFields, hasCompleteProfile } from '@/lib/server/profile';
 import { LockedCertificatePreview } from '@/components/portal/LockedCertificatePreview';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,8 @@ export default async function CertificatesPage() {
   const user = await requireUser();
   const data = await getDashboardData(user.id);
   const certificates = data.certificates;
+  const profileComplete = hasCompleteProfile(user);
+  const missingFields = getMissingProfileFields(user);
   const lockedCourses = data.courses.filter((entry) => !entry.certificate);
 
   return (
@@ -30,6 +33,26 @@ export default async function CertificatesPage() {
       <h1 className="mt-2 text-[30px] font-semibold leading-[1.1] tracking-[-0.04em] text-cream-50 sm:text-[36px]">
         Your certificates.
       </h1>
+
+      {certificates.length > 0 && !profileComplete && (
+        <section className="mt-5 flex flex-col gap-4 rounded-2xl border border-accent/25 bg-accent/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div className="flex items-start gap-3">
+            <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+            <div>
+              <h2 className="text-[13px] font-medium text-cream-50">
+                Finish your profile setup to download certificates
+              </h2>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-cream-400">
+                Still needed: {missingFields.join(', ')}. Certificates cannot be downloaded or printed until your profile is complete.
+              </p>
+            </div>
+          </div>
+          <Link href="/portal/profile?next=/portal/certificates" className="btn btn-primary btn-sm w-full sm:w-auto shrink-0">
+            Complete profile
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </section>
+      )}
 
       {certificates.length > 0 && (
         <div className="mt-7 space-y-3">
@@ -64,11 +87,24 @@ export default async function CertificatesPage() {
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                   <Link
-                    href={`/portal/certificates/${certificate.code}`}
+                    href={
+                      profileComplete
+                        ? `/portal/certificates/${certificate.code}`
+                        : `/portal/profile?next=${encodeURIComponent(`/portal/certificates/${certificate.code}`)}`
+                    }
                     className="btn btn-primary btn-sm"
                   >
-                    <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                    Open
+                    {profileComplete ? (
+                      <>
+                        <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                        Open
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                        Complete profile to download
+                      </>
+                    )}
                   </Link>
                 </div>
               </div>

@@ -24,6 +24,8 @@ export function AuthForm({
   const effectiveMode = isStaffPortal ? 'signin' : initialMode;
 
   const [mode, setMode] = useState<Mode>(effectiveMode);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -54,6 +56,10 @@ export function AuthForm({
     setError(null);
 
     if (mode === 'register') {
+      if (name.trim().length < 2) {
+        setError('Please enter your full name (at least 2 characters).');
+        return;
+      }
       if (password.length < 8) {
         setError('Password must be at least 8 characters.');
         return;
@@ -63,7 +69,10 @@ export function AuthForm({
     setLoading(true);
     try {
       const endpoint = mode === 'signin' ? '/api/auth/login' : '/api/auth/register';
-      const payload = { email: email.trim(), password, portalType };
+      const payload =
+        mode === 'register'
+          ? { email: email.trim(), password, name: name.trim(), phone: phone.trim(), portalType }
+          : { email: email.trim(), password, portalType };
 
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -146,6 +155,46 @@ export function AuthForm({
       </p>
 
       <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
+        {mode === 'register' && (
+          <>
+            <div>
+              <label htmlFor="full-name" className="mb-1.5 block text-xs text-cream-300">
+                Full name
+              </label>
+              <input
+                id="full-name"
+                type="text"
+                autoComplete="name"
+                minLength={2}
+                maxLength={100}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Your full name"
+                className="field"
+                disabled={loading}
+                required
+              />
+            </div>
+
+            <div>
+              <label htmlFor="phone" className="mb-1.5 block text-xs text-cream-300">
+                Phone / WhatsApp number <span className="text-cream-500">(optional)</span>
+              </label>
+              <input
+                id="phone"
+                type="tel"
+                autoComplete="tel"
+                maxLength={30}
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+                placeholder="+234 800 000 0000"
+                className="field"
+                disabled={loading}
+              />
+            </div>
+          </>
+        )}
+
         <div>
           <label htmlFor="email" className="mb-1.5 block text-xs text-cream-300">
             {isStaffPortal ? 'Email address or username' : 'Email address'}

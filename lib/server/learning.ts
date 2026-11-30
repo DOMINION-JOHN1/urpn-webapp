@@ -54,6 +54,8 @@ export interface CourseOverview {
   positions: Record<string, number>;
   notes: Record<string, string>;
   attempt: Attempt | null;
+  finalExamAttemptCount: number;
+  finalExamLockedUntil: string | null;
   moduleExamStatuses: Record<string, ModuleExamStatus>;
   passedModuleExamIds: string[];
   certificate: Certificate | null;
@@ -147,10 +149,10 @@ function courseOverviewFromDb(
     ) ?? null;
   const courseAttempts = db.attempts
     .filter((entry) => entry.userId === userId && entry.courseId === course.slug);
-  const attempt =
-    courseAttempts
-      .filter((entry) => !entry.moduleId)
-      .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0] ?? null;
+  const finalAttempts = courseAttempts
+    .filter((entry) => !entry.moduleId)
+    .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+  const attempt = finalAttempts[finalAttempts.length - 1] ?? null;
   const moduleExamStatuses = moduleExamStatusesForCourse(
     db,
     userId,
@@ -178,6 +180,15 @@ function courseOverviewFromDb(
     enrollment && (enrollment.conditionsAcceptedAt || course.track === 'leadership')
   );
 
+  // Final exam is unlocked when all lessons are done, all module exams passed,
+  // no certificate yet, and not in a 24-hour lockout.
+  const finalExamLockout = [...finalAttempts]
+    .reverse()
+    .find((entry) => entry.lockoutUntil);
+  const finalExamLockedUntil = finalExamLockout?.lockoutUntil ?? null;
+  const finalExamLocked =
+    Boolean(finalExamLockedUntil) && Date.parse(finalExamLockedUntil!) > Date.now();
+
   return {
     course,
     enrolled: Boolean(enrollment),
@@ -192,10 +203,16 @@ function courseOverviewFromDb(
     positions,
     notes,
     attempt,
+    finalExamAttemptCount: finalAttempts.length,
+    finalExamLockedUntil,
     moduleExamStatuses,
     passedModuleExamIds,
     certificate,
-    examUnlocked: completed.length === lessons.length && allModuleExamsPassed && !certificate,
+    examUnlocked:
+      completed.length === lessons.length &&
+      allModuleExamsPassed &&
+      !certificate &&
+      !finalExamLocked,
   };
 }
 
@@ -551,8 +568,12 @@ function attemptsForExam(
     .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
 }
 
-function applyModuleLockout(db: Database, attempt: Attempt, now: number): void {
-  if (!attempt.moduleId || attempt.passed !== false) return;
+/**
+ * Applies the 24-hour lockout rule after three consecutive failures.
+ * Works for both module exams (when moduleId is set) and final exams.
+ */
+function applyExamLockout(db: Database, attempt: Attempt, now: number): void {
+  if (attempt.passed !== false) return;
   const history = attemptsForExam(db, attempt.userId, getCourse(attempt.courseId)!, attempt.moduleId);
   const currentIndex = history.findIndex((entry) => entry.id === attempt.id);
   const earlier = history.slice(0, currentIndex);
@@ -569,6 +590,11 @@ function applyModuleLockout(db: Database, attempt: Attempt, now: number): void {
   if (failuresSinceLockout >= 3) {
     attempt.lockoutUntil = new Date(now + 24 * 60 * 60 * 1000).toISOString();
   }
+}
+
+/** @deprecated Use applyExamLockout instead */
+function applyModuleLockout(db: Database, attempt: Attempt, now: number): void {
+  applyExamLockout(db, attempt, now);
 }
 
 function shuffle<T>(values: T[]): T[] {
@@ -660,7 +686,7 @@ export async function startExamAttempt(
       active.score = active.score ?? 0;
       active.passed = false;
       active.reason = 'time_expired';
-      applyModuleLockout(db, active, now);
+      applyExamLockout(db, active, now);
     }
 
     if (moduleId && module) {
@@ -693,8 +719,18 @@ export async function startExamAttempt(
         return { ok: false, error: 'incomplete', missingLessons: neededLessons };
       }
     } else {
-      const existing = history[history.length - 1];
-      if (existing) return { ok: false, error: 'already_attempted', attempt: existing };
+      // Final exam: allow up to 3 attempts with 24-hour lockout after 3 failures.
+      if (db.certificates.some((entry) => entry.userId === userId && entry.courseId === course.slug)) {
+        return { ok: false, error: 'already_passed', attempt: history.find((entry) => entry.passed) ?? null };
+      }
+      if (history.some((entry) => entry.passed === true)) {
+        return { ok: false, error: 'already_passed', attempt: history.find((entry) => entry.passed) ?? null };
+      }
+      // Lockout check for final exam (same 3-fail / 24h rule as module exams)
+      const lockout = [...history].reverse().find((entry) => entry.lockoutUntil);
+      if (lockout?.lockoutUntil && Date.parse(lockout.lockoutUntil) > now) {
+        return { ok: false, error: 'locked', lockedUntil: lockout.lockoutUntil, attempt: lockout };
+      }
 
       const completed = completedIds(db, userId, course);
       const lessons = getAllLessons(course);
@@ -867,12 +903,33 @@ export async function submitExamAttempt(input: {
     const now = Date.now();
     const expires = Date.parse(attempt.expiresAt);
     const late = now > expires + EXAM_GRACE_SECONDS * 1000;
+
+    // Tab-left: cancel the attempt instead of grading it.
+    // The cancelled attempt counts toward the 3-attempt lockout limit.
+    if (input.reason === 'tab_left' && !late) {
+      attempt.status = 'cancelled';
+      attempt.submittedAt = new Date(now).toISOString();
+      attempt.score = null;
+      attempt.passed = false;
+      attempt.reason = 'tab_left';
+      applyExamLockout(db, attempt, now);
+      return {
+        ok: true,
+        attempt,
+        certificate: null,
+        correct: 0,
+        total: attempt.questionIds.length,
+        unanswered: attempt.questionIds.length,
+      };
+    }
+
     const status = late ? 'expired' : 'submitted';
     const reason: SubmitReason = late ? 'time_expired' : input.reason;
     const graded = gradeAttempt(course, attempt, cleanAnswers, status, reason);
     attempt.submittedAt = new Date(now).toISOString();
-    if (attempt.moduleId && !graded.passed) {
-      applyModuleLockout(db, attempt, now);
+    // Apply lockout for both module and final exams when failed
+    if (!graded.passed) {
+      applyExamLockout(db, attempt, now);
     }
 
     const certificate =
@@ -986,6 +1043,25 @@ export async function listCertificatesForUser(
     }));
 }
 
+/**
+ * Summarizes final exam attempts for admin views, including retry count and latest lockout.
+ */
+function summarizeFinalAttempts(attempts: Attempt[]) {
+  if (!attempts.length) return null;
+  const sortedDesc = [...attempts].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+  const latest = sortedDesc[0];
+  const latestLockout = sortedDesc.find((entry) => entry.lockoutUntil);
+  return {
+    status: latest.status,
+    score: latest.score,
+    passed: latest.passed,
+    submittedAt: latest.submittedAt,
+    reason: latest.reason,
+    attemptCount: sortedDesc.length,
+    lockedUntil: latestLockout?.lockoutUntil ?? null,
+  };
+}
+
 export async function getAdminProgressData(): Promise<AdminMonitorData> {
   const db = await readDb();
 
@@ -1014,9 +1090,9 @@ export async function getAdminProgressData(): Promise<AdminMonitorData> {
 
       const completedCount = allLessons.filter((l) => progressMap.get(l.id)?.completedAt).length;
       const cert = userCertificates.find((c) => c.courseId === enr.courseId) ?? null;
-      const attempt = userAttempts
-        .filter((a) => a.courseId === enr.courseId && !a.moduleId)
-        .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0] ?? null;
+      const finalAttemptSummary = summarizeFinalAttempts(
+        userAttempts.filter((a) => a.courseId === enr.courseId && !a.moduleId)
+      );
 
       const percent =
         allLessons.length > 0 ? Math.round((completedCount / allLessons.length) * 100) : 0;
@@ -1070,14 +1146,7 @@ export async function getAdminProgressData(): Promise<AdminMonitorData> {
             notes: p?.notes,
           };
         }),
-        attempt: attempt
-          ? {
-              status: attempt.status,
-              score: attempt.score,
-              passed: attempt.passed,
-              submittedAt: attempt.submittedAt,
-            }
-          : null,
+        attempt: finalAttemptSummary,
         certificate: cert
           ? {
               code: cert.code,
@@ -1213,16 +1282,15 @@ export async function getAdminWorkforceData(): Promise<AdminWorkforceDashboardDa
           userCertificates.find(
             (c) => c.courseId === enr.courseId || c.courseId === matchedCourse.slug || c.courseId === WORKFORCE_TRAINING.slug
           ) ?? null;
-        const attempt =
-          userAttempts
-            .filter(
-              (a) =>
-                !a.moduleId &&
-                (a.courseId === enr.courseId ||
-                  a.courseId === matchedCourse.slug ||
-                  a.courseId === WORKFORCE_TRAINING.slug)
-            )
-            .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0] ?? null;
+        const finalAttemptSummary = summarizeFinalAttempts(
+          userAttempts.filter(
+            (a) =>
+              !a.moduleId &&
+              (a.courseId === enr.courseId ||
+                a.courseId === matchedCourse.slug ||
+                a.courseId === WORKFORCE_TRAINING.slug)
+          )
+        );
 
         const percent = courseLessons.length > 0 ? Math.round((completedCount / courseLessons.length) * 100) : 0;
         const moduleStatusMap = moduleExamStatusesForCourse(db, user.id, matchedCourse, Boolean(cert));
@@ -1308,15 +1376,7 @@ export async function getAdminWorkforceData(): Promise<AdminWorkforceDashboardDa
               notes: p?.notes,
             };
           }),
-          attempt: attempt
-            ? {
-                status: attempt.status,
-                score: attempt.score,
-                passed: attempt.passed,
-                submittedAt: attempt.submittedAt,
-                reason: attempt.reason,
-              }
-            : null,
+          attempt: finalAttemptSummary,
           certificate: cert
             ? {
                 code: cert.code,

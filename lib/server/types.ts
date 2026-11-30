@@ -37,7 +37,7 @@ export interface LessonProgress {
   updatedAt: string;
 }
 
-export type AttemptStatus = 'in_progress' | 'submitted' | 'expired';
+export type AttemptStatus = 'in_progress' | 'submitted' | 'expired' | 'cancelled';
 
 export type SubmitReason = 'submitted' | 'tab_left' | 'time_expired';
 
@@ -58,7 +58,7 @@ export interface Attempt {
   score: number | null;
   passed: boolean | null;
   reason: SubmitReason | null;
-  /** Set after the third failed module-exam attempt. */
+  /** Set after the third unsuccessful exam attempt (module or final). */
   lockoutUntil?: string;
 }
 
@@ -109,6 +109,9 @@ export interface AdminWorkerEnrollment {
     score: number | null;
     passed: boolean | null;
     submittedAt: string | null;
+    reason?: string | null;
+    attemptCount?: number;
+    lockedUntil?: string | null;
   } | null;
   certificate: {
     code: string;
@@ -178,6 +181,8 @@ export interface WorkforceApplicantDepartment {
     passed: boolean | null;
     submittedAt: string | null;
     reason: string | null;
+    attemptCount?: number;
+    lockedUntil?: string | null;
   } | null;
   certificate: {
     code: string;

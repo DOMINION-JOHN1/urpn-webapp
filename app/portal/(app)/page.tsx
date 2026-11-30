@@ -40,7 +40,11 @@ export default async function PortalDashboardPage() {
   const firstName = user.name.trim().split(' ')[0] || user.email.split('@')[0];
 
   const examReady = data.courses.find(
-    (course) => course.enrolled && course.examUnlocked && !course.attempt && !course.certificate
+    (course) =>
+      course.enrolled &&
+      course.examUnlocked &&
+      !course.certificate &&
+      course.attempt?.status !== 'in_progress'
   );
   const openAttempt = data.courses.find(
     (course) => course.attempt?.status === 'in_progress'
@@ -79,7 +83,8 @@ export default async function PortalDashboardPage() {
       course.enrolled &&
       course.attempt &&
       course.attempt.status !== 'in_progress' &&
-      !course.certificate
+      !course.certificate &&
+      !course.examUnlocked  // exam locked out after 3 failures
   );
 
   return (
@@ -276,7 +281,7 @@ export default async function PortalDashboardPage() {
               </h2>
               <p className="mt-1 text-[12.5px] text-cream-400">
                 {examReady.course.exam.questionCount} questions ·{' '}
-                {examReady.course.exam.durationMinutes} minutes · one attempt.
+                {examReady.course.exam.durationMinutes} minutes · up to 3 attempts · 24h pause after 3 failures.
               </p>
             </div>
             <Link
@@ -292,14 +297,14 @@ export default async function PortalDashboardPage() {
         <section className="mt-5 rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="mono-label">Attempt used</p>
+              <p className="mono-label">Exam locked — 24h pause</p>
               <h2 className="mt-2 text-[20px] font-semibold text-cream-50">
-                {usedAttempt.course.shortTitle} — exam attempt completed.
+                {usedAttempt.course.shortTitle} — final exam locked.
               </h2>
               <p className="mt-1 max-w-xl text-[12.5px] leading-relaxed text-cream-400">
-                You scored {usedAttempt.attempt.score ?? 0}%. Each track allows one attempt.
+                You have used 3 attempts. The exam unlocks after 24 hours.
                 {usedAttempt.attempt.reason === 'tab_left'
-                  ? ' This attempt closed because the exam tab was left.'
+                  ? ' Your last attempt was cancelled because you left the tab.'
                   : ''}
               </p>
             </div>
@@ -307,7 +312,7 @@ export default async function PortalDashboardPage() {
               href={`/portal/courses/${usedAttempt.course.slug}/exam/result/${usedAttempt.attempt.id}`}
               className="btn btn-secondary shrink-0"
             >
-              View attempt result
+              View last result
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>

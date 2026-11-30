@@ -75,6 +75,10 @@ export default async function CourseOverviewPage({
   const attempt = overview.attempt;
   const certificate = overview.certificate;
   const examAvailable = overview.enrolled && overview.examUnlocked;
+  const finalExamLocked = Boolean(
+    overview.finalExamLockedUntil &&
+      Date.parse(overview.finalExamLockedUntil) > Date.now()
+  );
   const activeModuleExam = course.modules.find(
     (module) => overview.moduleExamStatuses[module.id]?.attemptStatus === 'in_progress'
   );
@@ -152,23 +156,59 @@ export default async function CourseOverviewPage({
       </Link>
     </div>
   ) : attempt ? (
-    <div className="rounded-2xl border border-line bg-surface p-5">
-      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-canvas text-cream-400">
-        <Lock className="h-4 w-4" aria-hidden="true" />
+    <div
+      className={`rounded-2xl border p-5 ${
+        finalExamLocked
+          ? 'border-line bg-surface'
+          : 'border-gold-500/25 bg-gold-500/[0.05]'
+      }`}
+    >
+      <span
+        className={`flex h-9 w-9 items-center justify-center rounded-full ${
+          finalExamLocked
+            ? 'bg-canvas text-cream-400'
+            : 'bg-gold-400/10 text-gold-300'
+        }`}
+      >
+        {finalExamLocked ? (
+          <Lock className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Timer className="h-4 w-4" aria-hidden="true" />
+        )}
       </span>
-      <p className="mono-label mt-4">Attempt used</p>
+      <p className={`mono-label mt-4 ${finalExamLocked ? '' : '!text-gold-300'}`}>
+        {finalExamLocked
+          ? 'Exam locked (24h)'
+          : attempt.status === 'cancelled'
+            ? 'Attempt cancelled'
+            : 'Retry available'}
+      </p>
       <p className="mt-2 text-[15px] font-medium text-cream-50">
-        {attempt.passed ? 'Passed' : `Score: ${attempt.score ?? 0}%`}
+        {attempt.passed
+          ? 'Passed'
+          : attempt.status === 'cancelled'
+            ? 'Last attempt cancelled (tab left)'
+            : `Last score: ${attempt.score ?? 0}%`}
       </p>
       <p className="mt-1 text-[11.5px] leading-relaxed text-cream-400">
-        Only one attempt is allowed per track. Contact the training desk if you believe there is
-        an error.
+        {finalExamLocked
+          ? `Locked until ${new Date(overview.finalExamLockedUntil!).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short' })} after 3 failed or cancelled attempts. Review the course material while you wait.`
+          : 'Up to 3 attempts allowed before a 24-hour pause. Review the material or retry the final exam below.'}
       </p>
+      {!finalExamLocked && !attempt.passed && examAvailable && (
+        <Link
+          href={`/portal/courses/${course.slug}/exam`}
+          className="btn btn-primary btn-sm mt-4 w-full"
+        >
+          Retry final exam
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
+      )}
       <Link
         href={`/portal/courses/${course.slug}/exam/result/${attempt.id}`}
-        className="btn btn-secondary btn-sm mt-4 w-full"
+        className="btn btn-secondary btn-sm mt-2.5 w-full"
       >
-        View result
+        View last result
         <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
       </Link>
     </div>
@@ -213,8 +253,8 @@ export default async function CourseOverviewPage({
       <p className="mono-label mt-4 !text-gold-300">Unlocked</p>
       <p className="mt-2 text-[15px] font-medium text-cream-50">The final exam is ready.</p>
       <p className="mt-1 text-[11.5px] leading-relaxed text-cream-400">
-        {course.exam.questionCount} questions · {course.exam.durationMinutes} minutes · one
-        attempt · {course.exam.passMark}% to pass.
+        {course.exam.questionCount} questions · {course.exam.durationMinutes} minutes · up to 3
+        attempts · {course.exam.passMark}% to pass.
       </p>
       <Link
         href={`/portal/courses/${course.slug}/exam`}
@@ -237,7 +277,7 @@ export default async function CourseOverviewPage({
       </p>
       <p className="mt-1 text-[11.5px] leading-relaxed text-cream-400">
         {course.exam.questionCount} questions · {course.exam.durationMinutes} minutes ·{' '}
-        {course.exam.passMark}% to pass · one attempt.
+        {course.exam.passMark}% to pass · up to 3 attempts · 24h pause after 3 failures.
       </p>
       <div className="mt-4 space-y-2 border-t border-line-soft pt-4 text-[11px] text-cream-500">
         <p className="flex items-center justify-between">
@@ -250,7 +290,7 @@ export default async function CourseOverviewPage({
         </p>
         <p className="flex items-center justify-between">
           <span>Attempts</span>
-          <span className="text-cream-300">1</span>
+          <span className="text-cream-300">3 · 24h / 3 fails</span>
         </p>
       </div>
     </div>
@@ -277,7 +317,9 @@ export default async function CourseOverviewPage({
               : attempt
                 ? attempt.status === 'in_progress'
                   ? 'Exam open'
-                  : 'Attempt used'
+                  : finalExamLocked
+                    ? 'Exam locked (24h)'
+                    : 'Retry exam'
                 : overview.examUnlocked
                   ? 'Exam ready'
                   : 'In progress'}

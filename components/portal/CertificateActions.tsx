@@ -200,7 +200,13 @@ export function CertificateActions({
     }
   };
 
+  const printCertificate = () => {
+    if (!profileComplete) return;
+    window.print();
+  };
+
   const download = async () => {
+    if (!profileComplete) return;
     setBusy('download');
     setMessage(null);
     try {
@@ -232,6 +238,7 @@ export function CertificateActions({
   };
 
   const share = async () => {
+    if (!profileComplete) return;
     setBusy('share');
     setMessage(null);
     try {
@@ -275,7 +282,7 @@ export function CertificateActions({
 
   return (
     <div className="print-hide flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-      <button type="button" onClick={() => window.print()} disabled={!profileComplete} className="btn btn-secondary">
+      <button type="button" onClick={printCertificate} disabled={!profileComplete} className="btn btn-secondary">
         <Printer className="h-4 w-4" aria-hidden="true" />
         Save as PDF
       </button>
