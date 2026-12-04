@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { ArrowLeft } from 'lucide-react';
 import { requireUser } from '@/lib/server/auth';
 import { ProfileForm } from '@/components/portal/ProfileForm';
+import { ChangePasswordForm } from '@/components/portal/ChangePasswordForm';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,6 +52,8 @@ export default async function ProfilePage({
         avatarPath={user.avatarPath ?? null}
         nextPath={nextPath}
       />
+
+      <ChangePasswordForm isBuiltInAdmin={user.id === 'usr_admin'} />
     </div>
   );
 }

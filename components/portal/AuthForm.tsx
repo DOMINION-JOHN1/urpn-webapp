@@ -29,6 +29,7 @@ export function AuthForm({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showResetHelp, setShowResetHelp] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -213,9 +214,20 @@ export function AuthForm({
         </div>
 
         <div>
-          <label htmlFor="password" className="mb-1.5 block text-xs text-cream-300">
-            Password
-          </label>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <label htmlFor="password" className="block text-xs text-cream-300">
+              Password
+            </label>
+            {mode === 'signin' && (
+              <button
+                type="button"
+                onClick={() => setShowResetHelp((prev) => !prev)}
+                className="text-[11px] text-cream-400 underline-offset-4 hover:text-cream-100 hover:underline"
+              >
+                Forgot password?
+              </button>
+            )}
+          </div>
           <div className="relative">
             <input
               id="password"
@@ -237,6 +249,11 @@ export function AuthForm({
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
+          {mode === 'signin' && showResetHelp && (
+            <div className="mt-2.5 rounded-xl border border-line bg-surface/70 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-cream-300">
+              Double-check that your registered email address is exact, then contact the URPN training admin team to reset your password from the Admin portal. Once you sign in with a temporary password, you can set a new one under <span className="font-medium text-cream-100">Profile settings</span>.
+            </div>
+          )}
         </div>
 
         {error && (

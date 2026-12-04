@@ -21,6 +21,7 @@ import {
 import { WORKFORCE_DEPARTMENTS } from '@/lib/courses';
 import { matchesPersonSearch } from '@/lib/search';
 import type { AdminMonitorData, AdminWorkerProgress } from '@/lib/server/types';
+import { AdminPasswordResetControl } from './AdminPasswordResetControl';
 
 interface Props {
   data: AdminMonitorData;
@@ -378,6 +379,16 @@ export function ProgressMonitorView({ data }: Props) {
                 {/* Expanded Details: Breakdown per lesson & notes */}
                 {isExpanded && (
                   <div className="border-t border-line-soft bg-canvas/40 p-5 space-y-6">
+                    <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line-soft pb-4">
+                      <div>
+                        <p className="mono-label !text-[8.5px] text-cream-500">Account Access</p>
+                        <p className="mt-1 font-mono text-xs text-cream-300">{worker.user.email}</p>
+                      </div>
+                      <AdminPasswordResetControl
+                        userId={worker.user.id}
+                        userEmail={worker.user.email}
+                      />
+                    </div>
                     {worker.enrollments.length === 0 ? (
                       <p className="text-xs text-cream-500 italic">
                         This member registered on {formatDate(worker.user.createdAt)} but has not yet enrolled in any department track.

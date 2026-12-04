@@ -33,6 +33,7 @@ import type {
 } from '@/lib/server/types';
 import { WORKFORCE_DEPARTMENTS } from '@/lib/courses';
 import { matchesPersonSearch } from '@/lib/search';
+import { AdminPasswordResetControl } from './AdminPasswordResetControl';
 
 interface Props {
   data: AdminWorkforceDashboardData;
@@ -709,6 +710,11 @@ export function AdminWorkforceView({ data, currentUser }: Props) {
                             </dd>
                           </div>
                         </dl>
+
+                        <AdminPasswordResetControl
+                          userId={applicant.user.id}
+                          userEmail={applicant.user.email}
+                        />
                       </div>
 
                       {/* Column 2: Department Selection & Conditions */}
